@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>فرار بزرگ!</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Tahoma,Arial,sans-serif;background:#101827;color:#fff;min-height:100vh;display:grid;place-items:center;padding:18px}
+  .screen{width:min(900px,100%);background:#1d2b42;border:1px solid #344763;border-radius:22px;padding:24px;box-shadow:0 18px 55px #0006;text-align:center}
+  h1{margin:4px 0 12px;font-size:clamp(25px,5vw,38px)}
+  p{color:#d5e0ef;line-height:1.8}
+  #prank{min-height:300px;position:relative;overflow:hidden;border-radius:16px;background:linear-gradient(#273e5d,#192a41);margin-top:18px}
+  #trickButton{position:absolute;min-width:145px;padding:14px 18px;border:0;border-radius:12px;background:#ffca58;color:#2b210b;font-weight:bold;font-size:16px;cursor:pointer;box-shadow:0 5px 0 #b77c1d;transition:left .16s,top .16s}
+  #message{padding:10px;font-weight:bold;color:#ffdc89}
+  .hidden{display:none!important}
+  #gameCanvas{width:100%;height:auto;display:block;background:#9bd8f2;border-radius:16px;border:2px solid #47617e;touch-action:pan-y}
+  .controls{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin:15px 0}
+  button.control{border:0;border-radius:12px;padding:13px 25px;font-size:17px;font-weight:bold;cursor:pointer;background:#79dfa7;color:#102719;min-width:130px}
+  button.run{background:#ffca58;color:#342407}
+  button:active{transform:translateY(2px)}
+  .hint{font-size:13px;color:#b9c9dd}
+  #status{min-height:28px;color:#ffdf91;font-weight:bold}
+</style>
+</head>
+<body>
+<main class="screen">
+  <section id="intro">
+    <h1>🎮 یک بازی خیلی ساده!</h1>
+    <p>برای شروع، فقط روی دکمه زیر بزن. همین و بس! 😇</p>
+    <div id="prank">
+      <div id="message">آماده‌ای؟ دکمه رو پیدا کن!</div>
+      <button id="trickButton">شروع بازی</button>
+    </div>
+  </section>
+
+  <section id="game" class="hidden">
+    <h1 id="stageTitle">🏃 مرحله اول: فرار از هیولا!</h1>
+    <p id="stageDescription">با دکمه‌ها به سمت راست برو و قبل از رسیدن هیولا خودت را به پرچم برسان!</p>
+    <canvas id="gameCanvas" width="820" height="330" aria-label="بازی دوبعدی فرار"></canvas>
+    <div class="controls">
+      <button class="control" id="moveBtn">حرکت ➡️</button>
+      <button class="control run" id="runBtn">دویدن 🏃</button>
+      <button class="control hidden" id="heavenBtn">ادامه ✨</button>
+    </div>
+    <div id="status">هیولا داره نزدیک می‌شه... عجله کن!</div>
+    <p class="hint">روی «حرکت» یا «دویدن» نگه دار؛ با دویدن سریع‌تر می‌ری!</p>
+    <button class="control" id="restartBtn" style="background:#c5d5ef">شروع دوباره</button>
+  </section>
+</main>
+<script>
+const intro=document.getElementById('intro'), game=document.getElementById('game');
+const prank=document.getElementById('prank'), trick=document.getElementById('trickButton'), message=document.getElementById('message');
+let attempts=0;
+function moveButton(){
+  attempts++;
+  if(attempts>=5){
+    intro.classList.add('hidden'); game.classList.remove('hidden'); startGame(); return;
+  }
+  message.textContent=['تلاش خوبی بود! 😏','نزدیک بود! دوباره امتحان کن!','اوه، باز جا خالی دادم! 😂','فقط یه بار دیگه... شاید!'][attempts-1];
+  const maxX=Math.max(0,prank.clientWidth-trick.offsetWidth-18);
+  const maxY=Math.max(65,prank.clientHeight-trick.offsetHeight-18);
+  trick.style.left=(8+Math.random()*maxX)+'px';
+  trick.style.top=(55+Math.random()*(maxY-45))+'px';
+}
+trick.addEventListener('click',moveButton);
+window.addEventListener('resize',()=>{if(!intro.classList.contains('hidden')){trick.style.left='';trick.style.top='';}});
+
+const canvas=document.getElementById('gameCanvas'), ctx=canvas.getContext('2d');
+const statusEl=document.getElementById('status');
+let player, monster, finished, held, raf, stage=1, lifted=false;
+function startGame(){
+  cancelAnimationFrame(raf);
+  stage=1; player={x:65,y:0}; monster={x:5}; finished=false; held=0; lifted=false;
+  document.getElementById('heavenBtn').classList.add('hidden');
+  document.getElementById('moveBtn').classList.remove('hidden');
+  document.getElementById('runBtn').classList.remove('hidden');
+  document.getElementById('stageTitle').textContent='🏃 مرحله اول: فرار از هیولا!';
+  document.getElementById('stageDescription').textContent='به سمت راست برو و خودت را به پرچم برسان!';
+  statusEl.textContent='هیولا داره نزدیک می‌شه... عجله کن!';
+  draw();
+}
+function draw(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  const x=player.x;
+  if(stage===1){
+    ctx.fillStyle='#9bd8f2';ctx.fillRect(0,0,820,330);
+    ctx.fillStyle='#79c58b';ctx.beginPath();ctx.arc(160,280,115,Math.PI,0);ctx.arc(380,280,145,Math.PI,0);ctx.arc(650,280,125,Math.PI,0);ctx.fill();
+    ctx.fillStyle='#477b45';ctx.fillRect(0,275,820,55);
+    ctx.fillStyle='#493b2c';ctx.fillRect(765,190,7,85);
+    ctx.fillStyle='#ffdf55';ctx.beginPath();ctx.moveTo(772,192);ctx.lineTo(810,205);ctx.lineTo(772,220);ctx.fill();
+    const mx=monster.x;
+    ctx.fillStyle='#7739a8';ctx.beginPath();ctx.arc(mx+32,239,27,0,Math.PI*2);ctx.fill();
+    ctx.fillRect(mx+8,238,48,38);
+    ctx.fillStyle='white';ctx.beginPath();ctx.arc(mx+23,235,6,0,7);ctx.arc(mx+41,235,6,0,7);ctx.fill();
+    ctx.fillStyle='#222';ctx.beginPath();ctx.arc(mx+24,236,2.5,0,7);ctx.arc(mx+42,236,2.5,0,7);ctx.fill();
+    ctx.strokeStyle='#42205c';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(mx+18,273);ctx.lineTo(mx+12,287);ctx.moveTo(mx+46,273);ctx.lineTo(mx+53,287);ctx.stroke();
+  } else {
+    // underwater sea level
+    ctx.fillStyle='#168fc2';ctx.fillRect(0,0,820,330);
+    ctx.fillStyle='#75d9e8';ctx.fillRect(0,0,820,42);
+    ctx.fillStyle='#f5d77b';ctx.fillRect(0,292,820,38);
+    ctx.fillStyle='#2bb5d1';
+    for(let i=0;i<9;i++){let bx=(i*103+35)%820;ctx.beginPath();ctx.arc(bx,90+(i%3)*55,5,0,Math.PI*2);ctx.arc(bx+13,75+(i%3)*55,3,0,Math.PI*2);ctx.fill();}
+    // seaweed
+    ctx.strokeStyle='#238b68';ctx.lineWidth=8;
+    for(let sx of [60,720,790]){ctx.beginPath();ctx.moveTo(sx,300);ctx.quadraticCurveTo(sx-20,260,sx+8,225);ctx.stroke();}
+    // shark chasing from left
+    const sx=monster.x;
+    ctx.fillStyle='#657f91';ctx.beginPath();ctx.ellipse(sx+48,220,53,25,0,0,Math.PI*2);ctx.fill();
+    ctx.beginPath();ctx.moveTo(sx+43,198);ctx.lineTo(sx+65,174);ctx.lineTo(sx+77,201);ctx.fill();
+    ctx.beginPath();ctx.moveTo(sx+5,218);ctx.lineTo(sx-18,197);ctx.lineTo(sx-12,231);ctx.fill();
+    ctx.beginPath();ctx.moveTo(sx+92,218);ctx.lineTo(sx+111,205);ctx.lineTo(sx+105,232);ctx.fill();
+    ctx.fillStyle='white';ctx.beginPath();ctx.arc(sx+75,213,5,0,7);ctx.fill();
+    ctx.fillStyle='#172033';ctx.beginPath();ctx.arc(sx+77,213,2,0,7);ctx.fill();
+    ctx.fillStyle='white';ctx.beginPath();ctx.moveTo(sx+48,239);ctx.lineTo(sx+58,239);ctx.lineTo(sx+53,248);ctx.fill();
+    // finish buoy
+    ctx.fillStyle='#fff';ctx.fillRect(772,115,7,180);
+    ctx.fillStyle='#ffdf55';ctx.beginPath();ctx.arc(775,113,19,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#172033';ctx.font='bold 13px Tahoma';ctx.textAlign='left';ctx.fillText('🏁',760,85);
+  }
+  // respectful symbolic heavenly light and a welcoming hand in the finale
+  if(stage===3){
+    ctx.fillStyle='rgba(255,244,190,0.28)';ctx.fillRect(0,0,820,330);
+    const glow=ctx.createRadialGradient(420,45,8,420,45,250);
+    glow.addColorStop(0,'rgba(255,255,225,0.95)');
+    glow.addColorStop(1,'rgba(255,255,225,0)');
+    ctx.fillStyle=glow;ctx.fillRect(150,0,540,300);
+    // Soft cloud-like shapes; the hand is a simple symbolic silhouette.
+    ctx.fillStyle='#fff9df';
+    for(let i=0;i<5;i++){ctx.beginPath();ctx.arc(340+i*38,35+(i%2)*8,34,0,Math.PI*2);ctx.fill();}
+    ctx.fillStyle='#f4d6b1';
+    ctx.beginPath();
+    ctx.roundRect(395,15,34,110,15);
+    ctx.roundRect(430,25,30,100,14);
+    ctx.roundRect(463,40,28,85,13);
+    ctx.roundRect(370,95,115,40,20);
+    ctx.roundRect(405,112,76,45,22);
+    ctx.fill();
+    ctx.fillStyle='#fff';ctx.font='bold 22px Tahoma';ctx.textAlign='center';
+    ctx.fillText('✨ نور و آرامش ✨',420,190);
+  }
+  // same human character in all levels
+  const liftY = stage===3 ? (lifted ? 105 : 0) : 0;
+  ctx.save();ctx.translate(0,-liftY);
+  ctx.strokeStyle='#243b62';ctx.lineWidth=7;ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(x,246);ctx.lineTo(x-7,270);ctx.moveTo(x,246);ctx.lineTo(x+10,270);ctx.stroke();
+  ctx.fillStyle='#f0bd91';ctx.beginPath();ctx.arc(x,215,13,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#2477d4';ctx.fillRect(x-12,229,24,28);
+  ctx.strokeStyle='#f0bd91';ctx.lineWidth=6;ctx.beginPath();ctx.moveTo(x-8,235);ctx.lineTo(x-19,250);ctx.moveTo(x+8,235);ctx.lineTo(x+19,247);ctx.stroke();
+  ctx.restore();
+  ctx.fillStyle='#172033';ctx.beginPath();ctx.arc(x+5,213,2,0,7);ctx.fill();
+}
+function tick(speed){
+  if(finished)return;
+  player.x=Math.min(750,player.x+speed);
+  monster.x=Math.min(player.x-35,monster.x+(stage===1?1.35:1.55));
+  draw();
+  if(player.x>=745){
+    if(stage===1){
+      stage=2;player.x=65;monster.x=5;
+      document.getElementById('stageTitle').textContent='🦈 مرحله دوم: فرار از کوسه!';
+      document.getElementById('stageDescription').textContent='وارد دریا شدی! با همان دکمه‌ها از کوسه فرار کن و به ساحل برس!';
+      statusEl.textContent='کوسه دنبالت افتاده! شنا کن!';
+      draw();return;
+    }
+    stage=3;finished=true;lifted=false;player.x=420;
+    document.getElementById('stageTitle').textContent='✨ پایان: دست نجات';
+    document.getElementById('stageDescription').textContent='پس از فرار از کوسه، نوری از آسمان می‌تابد و دستی مهربان تو را به سوی آرامش می‌برد.';
+    document.getElementById('moveBtn').classList.add('hidden');
+    document.getElementById('runBtn').classList.add('hidden');
+    document.getElementById('heavenBtn').classList.remove('hidden');
+    statusEl.textContent='یک دست مهربان به سمتت دراز شده... روی «ادامه» بزن.';
+    draw();return;
+  }
+  if(player.x-monster.x<35){finished=true;statusEl.textContent=stage===1?'😅 هیولا نزدیک شد! دوباره تلاش کن.':'😅 کوسه نزدیک شد! دوباره تلاش کن.';return;}
+  statusEl.textContent=stage===1?'ادامه بده! هیولا پشت سرته...':'شنا کن! کوسه پشت سرته...';
+}
+function hold(speed){
+  if(finished)return;
+  clearInterval(held);tick(speed);held=setInterval(()=>tick(speed),65);
+}
+function release(){clearInterval(held);held=0;}
+document.getElementById('moveBtn').addEventListener('pointerdown',e=>{e.preventDefault();hold(3.2)});
+document.getElementById('runBtn').addEventListener('pointerdown',e=>{e.preventDefault();hold(7)});
+['moveBtn','runBtn'].forEach(id=>{const b=document.getElementById(id);b.addEventListener('pointerup',release);b.addEventListener('pointerleave',release);b.addEventListener('pointercancel',release);});
+document.getElementById('heavenBtn').addEventListener('click',()=>{
+  lifted=true;draw();
+  statusEl.textContent='🌟 تو به آرامش رسیدی؛ بازی تمام شد. پایان خوش!';
+  document.getElementById('heavenBtn').classList.add('hidden');
+});
+document.getElementById('restartBtn').addEventListener('click',()=>{statusEl.textContent='هیولا داره نزدیک می‌شه... عجله کن!';startGame();});
+document.addEventListener('visibilitychange',release);
+</script>
+</body>
+</html>
